@@ -614,3 +614,90 @@ class CuentasUsuarioTests(TestCase):
         self.assertFalse(resp_logout.wsgi_request.user.is_authenticated)
         self.assertContains(resp_logout, 'Entrar')
         self.assertContains(resp_logout, 'Registrarse')
+
+
+class ApiPublicaCatalogoTests(TestCase):
+    def setUp(self):
+        self.linea_tortas = Linea.objects.create(nombre='Tortas')
+        self.linea_galletas = Linea.objects.create(nombre='Galletas')
+        self.producto_disponible = Producto.objects.create(
+            nombre='Torta de chocolate',
+            linea=self.linea_tortas,
+            fotografia='productos/chocolate.jpg',
+            precio=18990,
+            porciones=10,
+            apto_celiacos=True,
+            stock=4,
+            disponible=True,
+        )
+        self.producto_agotado = Producto.objects.create(
+            nombre='Galletas de avena',
+            linea=self.linea_galletas,
+            fotografia='productos/galletas.jpg',
+            precio=4500,
+            porciones=6,
+            apto_celiacos=False,
+            stock=0,
+            disponible=True,
+        )
+        self.producto_oculto = Producto.objects.create(
+            nombre='Torta reservada',
+            linea=self.linea_tortas,
+            fotografia='productos/queque.jpg',
+            precio=15000,
+            porciones=8,
+            stock=2,
+            disponible=False,
+        )
+
+    def test_api_lineas_devuelve_listado_en_json_sin_token(self):
+        response = self.client.get('/api/lineas/')
+        self.assertEqual(response.status_code, 200)
+        datos = response.json()
+        nombres = [item['nombre'] for item in datos]
+        self.assertEqual(nombres, ['Galletas', 'Tortas'])
+
+    def test_api_productos_devuelve_solo_disponibles_con_linea_agotado_y_url_completa(self):
+        response = self.client.get('/api/productos/')
+        self.assertEqual(response.status_code, 200)
+        datos = response.json()
+        self.assertEqual(len(datos), 2)
+
+        por_nombre = {item['nombre']: item for item in datos}
+        self.assertNotIn('Torta reservada', por_nombre)
+
+        torta = por_nombre['Torta de chocolate']
+        self.assertEqual(torta['linea'], 'Tortas')
+        self.assertEqual(torta['precio'], 18990)
+        self.assertEqual(torta['stock'], 4)
+        self.assertFalse(torta['agotado'])
+        self.assertEqual(
+            torta['fotografia'],
+            'http://testserver/media/productos/chocolate.jpg',
+        )
+
+        galletas = por_nombre['Galletas de avena']
+        self.assertTrue(galletas['agotado'])
+
+    def test_api_detalle_producto_disponible_y_404_en_no_disponible_o_inexistente(self):
+        resp_ok = self.client.get(f'/api/productos/{self.producto_disponible.pk}/')
+        self.assertEqual(resp_ok.status_code, 200)
+        self.assertEqual(resp_ok.json()['nombre'], 'Torta de chocolate')
+
+        resp_no_disp = self.client.get(f'/api/productos/{self.producto_oculto.pk}/')
+        self.assertEqual(resp_no_disp.status_code, 404)
+
+        resp_inexistente = self.client.get('/api/productos/99999/')
+        self.assertEqual(resp_inexistente.status_code, 404)
+
+    def test_api_publica_rechaza_escritura_sin_token(self):
+        for metodo, ruta in (
+            ('post', '/api/lineas/'),
+            ('post', '/api/productos/'),
+            ('patch', f'/api/productos/{self.producto_disponible.pk}/'),
+            ('delete', f'/api/productos/{self.producto_disponible.pk}/'),
+        ):
+            with self.subTest(metodo=metodo, ruta=ruta):
+                cliente_fn = getattr(self.client, metodo)
+                resp = cliente_fn(ruta, data={'nombre': 'Cambio'}, content_type='application/json')
+                self.assertIn(resp.status_code, (401, 403))
