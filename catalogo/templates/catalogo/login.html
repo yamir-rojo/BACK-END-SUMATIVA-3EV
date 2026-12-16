@@ -1,0 +1,18 @@
+{% extends "catalogo/base.html" %}
+
+{% block title %}Iniciar sesión | Pastelería{% endblock %}
+
+{% block content %}
+    <section class="order-form" aria-labelledby="login-heading">
+        <h1 id="login-heading">Iniciar sesión</h1>
+        <form method="post">
+            {% csrf_token %}
+            {{ form.as_p }}
+            {% if next %}
+                <input type="hidden" name="next" value="{{ next }}">
+            {% endif %}
+            <button type="submit">Entrar</button>
+        </form>
+        <p>¿No tienes cuenta? <a class="back-link" href="{% url 'catalogo:registro' %}">Registrarse</a></p>
+    </section>
+{% endblock %}

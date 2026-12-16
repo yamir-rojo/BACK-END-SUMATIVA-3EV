@@ -447,3 +447,32 @@ class CuentasUsuarioTests(TestCase):
             },
         )
         self.assertTrue(resp_clave_debil.context['formulario'].has_error('password2'))
+
+    def test_inicio_cierre_de_sesion_y_menu_segun_sesion(self):
+        get_user_model().objects.create_user(
+            username='maria_p',
+            first_name='María Pérez',
+            email='maria@example.com',
+            password='Pasteleria.2026!',
+        )
+
+        portada_sin_sesion = self.client.get(reverse('catalogo:inicio'))
+        self.assertContains(portada_sin_sesion, 'Entrar')
+        self.assertContains(portada_sin_sesion, 'Registrarse')
+        self.assertNotContains(portada_sin_sesion, 'Salir')
+
+        resp_login = self.client.post(
+            reverse('catalogo:login'),
+            {'username': 'maria_p', 'password': 'Pasteleria.2026!'},
+            follow=True,
+        )
+        self.assertEqual(resp_login.status_code, 200)
+        self.assertTrue(resp_login.wsgi_request.user.is_authenticated)
+        self.assertContains(resp_login, 'María Pérez')
+        self.assertContains(resp_login, 'Salir')
+
+        resp_logout = self.client.post(reverse('catalogo:logout'), follow=True)
+        self.assertEqual(resp_logout.status_code, 200)
+        self.assertFalse(resp_logout.wsgi_request.user.is_authenticated)
+        self.assertContains(resp_logout, 'Entrar')
+        self.assertContains(resp_logout, 'Registrarse')
