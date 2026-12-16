@@ -44,14 +44,12 @@ servidor. No uses la clave de desarrollo como clave de producción.
 
 ## Usuarios de prueba
 
-| Usuario | Permisos | Datos de prueba |
-|---|---|---|
-| `admin` | Staff y superusuario | Administración completa |
-| `cocina` | Staff, grupo `Cocina` | Permisos del grupo de cocina |
-| `cliente1` | Cliente | Encargos asociados a su cuenta |
-| `cliente2` | Cliente | Al menos dos encargos asociados a su cuenta |
-
-Las contraseñas de evaluación se encuentran en el enunciado.
+| Usuario  | Contraseña  | Grupo   | Staff | Superusuario |
+|----------|-------------|---------|-------|--------------|
+| admin    | Inacap.2026 | Ninguno | Sí    | Sí           |
+| cocina   | Inacap.2026 | Cocina  | Sí    | No           |
+| cliente1 | Inacap.2026 | Ninguno | No    | No           |
+| cliente2 | Inacap.2026 | Ninguno | No    | No           |
 
 ## API REST
 
