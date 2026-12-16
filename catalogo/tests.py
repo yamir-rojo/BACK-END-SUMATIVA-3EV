@@ -704,6 +704,101 @@ class ApiPublicaCatalogoTests(TestCase):
                 resp = cliente_fn(ruta, data={'nombre': 'Cambio'}, content_type='application/json')
                 self.assertIn(resp.status_code, (401, 403))
 
+    def test_api_productos_permite_patch_solo_a_staff_y_staff_ve_no_disponibles(self):
+        Usuario = get_user_model()
+        cliente_api = APIClient()
+        cliente = Usuario.objects.create_user(
+            username='cliente_patch',
+            password='Pasteleria.2026!',
+        )
+        staff = Usuario.objects.create_user(
+            username='staff_patch',
+            password='Pasteleria.2026!',
+            is_staff=True,
+        )
+        url_producto = f'/api/productos/{self.producto_disponible.pk}/'
+
+        sin_token = cliente_api.patch(
+            url_producto,
+            {'precio': 20000},
+            format='json',
+        )
+        self.assertEqual(sin_token.status_code, 401)
+
+        cliente_api.credentials(
+            HTTP_AUTHORIZATION=f'Bearer {AccessToken.for_user(cliente)}',
+        )
+        sin_permisos = cliente_api.patch(
+            url_producto,
+            {'precio': 20000},
+            format='json',
+        )
+        self.assertEqual(sin_permisos.status_code, 403)
+
+        cliente_api.credentials(
+            HTTP_AUTHORIZATION=f'Bearer {AccessToken.for_user(staff)}',
+        )
+        actualizado = cliente_api.patch(
+            url_producto,
+            {
+                'precio': 20000,
+                'stock': 6,
+                'disponible': False,
+                'nombre': 'Nombre no editable',
+            },
+            format='json',
+        )
+        self.assertEqual(actualizado.status_code, 200, actualizado.data)
+        self.producto_disponible.refresh_from_db()
+        self.assertEqual(self.producto_disponible.precio, 20000)
+        self.assertEqual(self.producto_disponible.stock, 6)
+        self.assertFalse(self.producto_disponible.disponible)
+        self.assertEqual(self.producto_disponible.nombre, 'Torta de chocolate')
+
+        detalle_staff = cliente_api.get(url_producto)
+        self.assertEqual(detalle_staff.status_code, 200)
+        patch_oculto_staff = cliente_api.patch(
+            url_producto,
+            {'stock': 7},
+            format='json',
+        )
+        self.assertEqual(patch_oculto_staff.status_code, 200)
+        self.producto_disponible.refresh_from_db()
+        self.assertEqual(self.producto_disponible.stock, 7)
+
+        lista_staff = cliente_api.get('/api/productos/')
+        self.assertEqual(lista_staff.status_code, 200)
+        self.assertIn(
+            'Torta de chocolate',
+            [producto['nombre'] for producto in lista_staff.json()],
+        )
+
+        cliente_api.credentials()
+        detalle_publico = cliente_api.get(url_producto)
+        self.assertEqual(detalle_publico.status_code, 404)
+
+    def test_api_productos_staff_no_puede_usar_put_ni_delete(self):
+        staff = get_user_model().objects.create_user(
+            username='staff_metodos',
+            password='Pasteleria.2026!',
+            is_staff=True,
+        )
+        cliente_api = APIClient()
+        cliente_api.credentials(
+            HTTP_AUTHORIZATION=f'Bearer {AccessToken.for_user(staff)}',
+        )
+        url_producto = f'/api/productos/{self.producto_disponible.pk}/'
+
+        respuesta_put = cliente_api.put(
+            url_producto,
+            {'precio': 20000},
+            format='json',
+        )
+        respuesta_delete = cliente_api.delete(url_producto)
+
+        self.assertEqual(respuesta_put.status_code, 405)
+        self.assertEqual(respuesta_delete.status_code, 405)
+
     def test_api_productos_permite_filtrar_por_linea_y_buscar_por_nombre_combinados(self):
         Producto.objects.create(
             nombre='Torta de frutilla',
