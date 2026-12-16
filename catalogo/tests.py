@@ -965,9 +965,16 @@ class ApiEncargosJwtTests(TestCase):
 
         listado = self.client.get('/api/encargos/')
         self.assertEqual(listado.status_code, 200)
-        self.assertEqual([item['codigo'] for item in listado.json()], [str(propio.codigo)])
+        encargos = listado.json()
         self.assertEqual(
-            self.client.get(f'/api/encargos/{propio.pk}/').status_code,
+            [item['codigo'] for item in encargos],
+            [str(propio.codigo)],
+        )
+        self.assertEqual(encargos[0]['id'], propio.pk)
+        self.assertEqual(
+            self.client.get(
+                f'/api/encargos/{encargos[0]["id"]}/',
+            ).status_code,
             200,
         )
         self.assertEqual(

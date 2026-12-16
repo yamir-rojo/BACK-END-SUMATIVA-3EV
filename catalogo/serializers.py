@@ -57,6 +57,7 @@ class EncargoSerializer(serializers.ModelSerializer):
     class Meta:
         model = Encargo
         fields = (
+            'id',
             'codigo',
             'producto',
             'producto_nombre',
@@ -65,7 +66,13 @@ class EncargoSerializer(serializers.ModelSerializer):
             'total',
             'fecha_hora',
         )
-        read_only_fields = ('codigo', 'producto_nombre', 'total', 'fecha_hora')
+        read_only_fields = (
+            'id',
+            'codigo',
+            'producto_nombre',
+            'total',
+            'fecha_hora',
+        )
 
     def validate_fecha_retiro(self, value):
         if value < timezone.localdate():

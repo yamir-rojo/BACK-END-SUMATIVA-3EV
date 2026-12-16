@@ -112,9 +112,9 @@ $productoBody = @{
 } | ConvertTo-Json -Compress
 ```
 
-Los detalles de encargos reciben el identificador numérico interno del
-encargo. El serializer de respuesta publica `codigo` (UUID), pero actualmente
-no incluye ese identificador numérico.
+El listado y la creación de encargos devuelven el `id` numérico de solo
+lectura, que se usa en la ruta de detalle, y `codigo` (UUID) como código del
+encargo.
 
 ### Comportamiento y permisos
 
