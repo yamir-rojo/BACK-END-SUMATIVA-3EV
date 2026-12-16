@@ -483,6 +483,42 @@ class CatalogoPublicoTests(TestCase):
         self.assertContains(response, '$18.990')
         self.assertNotContains(response, str(encargo_ajeno.codigo))
 
+    def test_comprobante_solo_es_visible_para_su_dueno_y_responde_404_a_otra_cuenta(self):
+        encargo_propio = Encargo.objects.create(
+            usuario=self.usuario,
+            producto=self.producto,
+            nombre_cliente='Ana Pérez',
+            correo_cliente='ana@example.com',
+            fecha_retiro=timezone.localdate(),
+            cantidad=1,
+        )
+        otro_usuario = get_user_model().objects.create_user(
+            username='intruso',
+            first_name='Intruso',
+            email='intruso@example.com',
+            password='Pasteleria.2026!',
+        )
+        url_comprobante = reverse(
+            'catalogo:comprobante_encargo',
+            args=[encargo_propio.codigo],
+        )
+
+        resp_sin_sesion = self.client.get(url_comprobante)
+        self.assertRedirects(
+            resp_sin_sesion,
+            f"{reverse('catalogo:login')}?next={url_comprobante}",
+        )
+
+        self.client.force_login(otro_usuario)
+        with override_settings(DEBUG=False):
+            resp_ajeno = self.client.get(url_comprobante)
+        self.assertEqual(resp_ajeno.status_code, 404)
+
+        self.client.force_login(self.usuario)
+        resp_dueno = self.client.get(url_comprobante)
+        self.assertEqual(resp_dueno.status_code, 200)
+        self.assertContains(resp_dueno, str(encargo_propio.codigo))
+
 
 class CuentasUsuarioTests(TestCase):
     def test_registro_crea_cuenta_con_nombre_correo_y_valida_contrasena(self):
