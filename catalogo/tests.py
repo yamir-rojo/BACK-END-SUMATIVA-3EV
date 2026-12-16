@@ -701,3 +701,57 @@ class ApiPublicaCatalogoTests(TestCase):
                 cliente_fn = getattr(self.client, metodo)
                 resp = cliente_fn(ruta, data={'nombre': 'Cambio'}, content_type='application/json')
                 self.assertIn(resp.status_code, (401, 403))
+
+    def test_api_productos_permite_filtrar_por_linea_y_buscar_por_nombre_combinados(self):
+        Producto.objects.create(
+            nombre='Torta de frutilla',
+            linea=self.linea_tortas,
+            fotografia='productos/piña.jpg',
+            precio=17500,
+            porciones=10,
+            stock=3,
+            disponible=True,
+        )
+        Producto.objects.create(
+            nombre='Galletas de chocolate',
+            linea=self.linea_galletas,
+            fotografia='productos/galletas.jpg',
+            precio=5000,
+            porciones=6,
+            stock=5,
+            disponible=True,
+        )
+
+        resp_linea = self.client.get(
+            '/api/productos/',
+            {'linea': self.linea_galletas.pk},
+        )
+        self.assertEqual(resp_linea.status_code, 200)
+        self.assertEqual(
+            [p['nombre'] for p in resp_linea.json()],
+            ['Galletas de avena', 'Galletas de chocolate'],
+        )
+
+        resp_buscar = self.client.get(
+            '/api/productos/',
+            {'buscar': 'CHOCOLATE'},
+        )
+        self.assertEqual(resp_buscar.status_code, 200)
+        self.assertEqual(
+            [p['nombre'] for p in resp_buscar.json()],
+            ['Galletas de chocolate', 'Torta de chocolate'],
+        )
+
+        resp_combinada = self.client.get(
+            '/api/productos/',
+            {'linea': self.linea_tortas.pk, 'buscar': 'chocolate'},
+        )
+        self.assertEqual(resp_combinada.status_code, 200)
+        self.assertEqual(
+            [p['nombre'] for p in resp_combinada.json()],
+            ['Torta de chocolate'],
+        )
+
+        resp_invalida = self.client.get('/api/productos/', {'linea': 'abc'})
+        self.assertEqual(resp_invalida.status_code, 200)
+        self.assertEqual(resp_invalida.json(), [])
