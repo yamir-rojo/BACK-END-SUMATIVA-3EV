@@ -1,5 +1,6 @@
 from django.contrib import messages
 from django.contrib.auth import login
+from django.contrib.auth.decorators import login_required
 from django.contrib.auth.views import redirect_to_login
 from django.db import transaction
 from django.db.models import F
@@ -109,6 +110,20 @@ def detalle_producto(request, pk):
         request,
         'catalogo/detalle_producto.html',
         {'producto': producto, 'formulario': formulario},
+    )
+
+
+@login_required
+def mis_encargos(request):
+    encargos = (
+        Encargo.objects.filter(usuario=request.user)
+        .select_related('producto')
+        .order_by('-fecha_hora', '-pk')
+    )
+    return render(
+        request,
+        'catalogo/mis_encargos.html',
+        {'encargos': encargos},
     )
 
 

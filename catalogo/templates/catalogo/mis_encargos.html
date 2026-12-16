@@ -1,0 +1,38 @@
+{% extends "catalogo/base.html" %}
+{% load catalogo_tags %}
+
+{% block title %}Mis encargos | Pastelería{% endblock %}
+
+{% block content %}
+    <h1>Mis encargos</h1>
+    {% if encargos %}
+        <table class="orders-table">
+            <thead>
+                <tr>
+                    <th>Código</th>
+                    <th>Producto</th>
+                    <th>Cantidad</th>
+                    <th>Fecha de retiro</th>
+                    <th>Total</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for encargo in encargos %}
+                    <tr>
+                        <td>
+                            <a class="back-link" href="{% url 'catalogo:comprobante_encargo' encargo.codigo %}">
+                                {{ encargo.codigo }}
+                            </a>
+                        </td>
+                        <td>{{ encargo.producto.nombre }}</td>
+                        <td>{{ encargo.cantidad }}</td>
+                        <td>{{ encargo.fecha_retiro|date:"d/m/Y" }}</td>
+                        <td class="price">{{ encargo.total|pesos_chilenos }}</td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    {% else %}
+        <p>Aún no has realizado ningún encargo.</p>
+    {% endif %}
+{% endblock %}

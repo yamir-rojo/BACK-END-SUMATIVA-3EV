@@ -17,6 +17,7 @@ urlpatterns = [
         name='login',
     ),
     path('salir/', auth_views.LogoutView.as_view(), name='logout'),
+    path('mis-encargos/', views.mis_encargos, name='mis_encargos'),
     path('productos/<int:pk>/', views.detalle_producto, name='detalle_producto'),
     path(
         'encargos/<uuid:codigo>/comprobante/',

@@ -420,6 +420,69 @@ class CatalogoPublicoTests(TestCase):
         self.producto.refresh_from_db()
         self.assertEqual(self.producto.stock, 2)
 
+    def test_mis_encargos_exige_sesion_y_lista_solo_propios_del_mas_reciente_al_mas_antiguo(self):
+        url_mis_encargos = reverse('catalogo:mis_encargos')
+        resp_anonimo = self.client.get(url_mis_encargos)
+        self.assertRedirects(
+            resp_anonimo,
+            f"{reverse('catalogo:login')}?next={url_mis_encargos}",
+        )
+
+        otro_usuario = get_user_model().objects.create_user(
+            username='otro_cliente',
+            first_name='Pedro Soto',
+            email='pedro@example.com',
+            password='Pasteleria.2026!',
+        )
+        otro_producto = Producto.objects.create(
+            nombre='Galletas de mantequilla',
+            linea=self.otra_linea,
+            fotografia='productos/galletas.jpg',
+            precio=4500,
+            porciones=6,
+            stock=5,
+            disponible=True,
+        )
+        encargo_antiguo = Encargo.objects.create(
+            usuario=self.usuario,
+            producto=self.producto,
+            nombre_cliente='Ana Pérez',
+            correo_cliente='ana@example.com',
+            fecha_retiro=timezone.localdate(),
+            cantidad=1,
+        )
+        encargo_reciente = Encargo.objects.create(
+            usuario=self.usuario,
+            producto=otro_producto,
+            nombre_cliente='Ana Pérez',
+            correo_cliente='ana@example.com',
+            fecha_retiro=timezone.localdate() + timedelta(days=1),
+            cantidad=3,
+        )
+        encargo_ajeno = Encargo.objects.create(
+            usuario=otro_usuario,
+            producto=self.producto,
+            nombre_cliente='Pedro Soto',
+            correo_cliente='pedro@example.com',
+            fecha_retiro=timezone.localdate(),
+            cantidad=2,
+        )
+
+        self.client.force_login(self.usuario)
+        response = self.client.get(url_mis_encargos)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            list(response.context['encargos']),
+            [encargo_reciente, encargo_antiguo],
+        )
+        self.assertContains(response, str(encargo_reciente.codigo))
+        self.assertContains(response, 'Galletas de mantequilla')
+        self.assertContains(response, '$13.500')
+        self.assertContains(response, str(encargo_antiguo.codigo))
+        self.assertContains(response, '$18.990')
+        self.assertNotContains(response, str(encargo_ajeno.codigo))
+
 
 class CuentasUsuarioTests(TestCase):
     def test_registro_crea_cuenta_con_nombre_correo_y_valida_contrasena(self):
