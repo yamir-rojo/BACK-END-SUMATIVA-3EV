@@ -51,8 +51,7 @@ servidor. No uses la clave de desarrollo como clave de producción.
 | `cliente1` | Cliente | Encargos asociados a su cuenta |
 | `cliente2` | Cliente | Al menos dos encargos asociados a su cuenta |
 
-Las contraseñas de evaluación se entregan por un canal privado y no se incluyen
-en este repositorio.
+Las contraseñas de evaluación se encuentran en el enunciado.
 
 ## API REST
 
