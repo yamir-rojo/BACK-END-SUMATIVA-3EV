@@ -5,11 +5,12 @@ from rest_framework_simplejwt.views import (
     TokenRefreshView,
 )
 
-from .api_views import LineaViewSet, ProductoViewSet
+from .api_views import EncargoViewSet, LineaViewSet, ProductoViewSet
 
 router = DefaultRouter()
 router.register('lineas', LineaViewSet, basename='api-lineas')
 router.register('productos', ProductoViewSet, basename='api-productos')
+router.register('encargos', EncargoViewSet, basename='api-encargos')
 
 urlpatterns = [
     path('token/', TokenObtainPairView.as_view(), name='token_obtain_pair'),

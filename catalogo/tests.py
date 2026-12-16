@@ -7,6 +7,8 @@ from django.db import IntegrityError, transaction
 from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
+from rest_framework.test import APIClient
+from rest_framework_simplejwt.tokens import AccessToken
 
 from .admin import EncargoAdmin, ProductoAdmin
 from .models import Encargo, Linea, Producto
@@ -797,3 +799,173 @@ class ApiJwtTokensTests(TestCase):
         )
         self.assertEqual(resp_refresh.status_code, 200)
         self.assertIn('access', resp_refresh.json())
+
+
+class ApiEncargosJwtTests(TestCase):
+    def setUp(self):
+        self.usuario = get_user_model().objects.create_user(
+            username='cliente_api',
+            first_name='Cliente',
+            last_name='API',
+            email='cliente-api@example.com',
+            password='Pasteleria.2026!',
+        )
+        self.otro_usuario = get_user_model().objects.create_user(
+            username='otro_cliente',
+            password='Pasteleria.2026!',
+        )
+        self.linea = Linea.objects.create(nombre='Tortas API')
+        self.producto = Producto.objects.create(
+            nombre='Torta API',
+            linea=self.linea,
+            fotografia='productos/torta-api.jpg',
+            precio=12000,
+            porciones=8,
+            stock=4,
+            disponible=True,
+        )
+        self.client = APIClient()
+
+    def autenticar(self, usuario):
+        token = AccessToken.for_user(usuario)
+        self.client.credentials(
+            HTTP_AUTHORIZATION=f'Bearer {token}',
+        )
+
+    def datos_encargo(self, **cambios):
+        datos = {
+            'producto': self.producto.pk,
+            'fecha_retiro': timezone.localdate().isoformat(),
+            'cantidad': 2,
+        }
+        datos.update(cambios)
+        return datos
+
+    def test_api_encargos_exige_jwt_y_solo_lista_y_muestra_encargos_propios(self):
+        propio = Encargo.objects.create(
+            usuario=self.usuario,
+            producto=self.producto,
+            nombre_cliente='Cliente API',
+            correo_cliente='cliente-api@example.com',
+            fecha_retiro=timezone.localdate(),
+            cantidad=1,
+        )
+        ajeno = Encargo.objects.create(
+            usuario=self.otro_usuario,
+            producto=self.producto,
+            nombre_cliente='Otro cliente',
+            correo_cliente='otro@example.com',
+            fecha_retiro=timezone.localdate(),
+            cantidad=1,
+        )
+
+        self.assertEqual(self.client.get('/api/encargos/').status_code, 401)
+        respuesta_sin_token = self.client.post(
+            '/api/encargos/',
+            self.datos_encargo(),
+            format='json',
+        )
+        self.assertEqual(respuesta_sin_token.status_code, 401)
+        self.autenticar(self.usuario)
+
+        listado = self.client.get('/api/encargos/')
+        self.assertEqual(listado.status_code, 200)
+        self.assertEqual([item['codigo'] for item in listado.json()], [str(propio.codigo)])
+        self.assertEqual(
+            self.client.get(f'/api/encargos/{propio.pk}/').status_code,
+            200,
+        )
+        self.assertEqual(
+            self.client.get(f'/api/encargos/{ajeno.pk}/').status_code,
+            404,
+        )
+
+    def test_crear_encargo_asigna_propietario_desde_jwt_y_actualiza_stock(self):
+        self.autenticar(self.usuario)
+
+        response = self.client.post(
+            '/api/encargos/',
+            self.datos_encargo(usuario=self.otro_usuario.pk),
+            format='json',
+        )
+
+        self.assertEqual(response.status_code, 201, response.data)
+        encargo = Encargo.objects.get()
+        self.assertEqual(encargo.usuario, self.usuario)
+        self.assertEqual(encargo.nombre_cliente, 'Cliente API')
+        self.assertEqual(encargo.correo_cliente, 'cliente-api@example.com')
+        self.assertEqual(encargo.total, 24000)
+        self.assertEqual(response.data['producto_nombre'], 'Torta API')
+        self.producto.refresh_from_db()
+        self.assertEqual(self.producto.stock, 2)
+
+    def test_crear_encargo_rechaza_datos_invalidos_sin_descontar_stock(self):
+        self.autenticar(self.usuario)
+        agotado = Producto.objects.create(
+            nombre='Producto agotado API',
+            linea=self.linea,
+            fotografia='productos/agotado-api.jpg',
+            precio=5000,
+            porciones=4,
+            stock=0,
+            disponible=True,
+        )
+        oculto = Producto.objects.create(
+            nombre='Producto no disponible API',
+            linea=self.linea,
+            fotografia='productos/oculto-api.jpg',
+            precio=5000,
+            porciones=4,
+            stock=2,
+            disponible=False,
+        )
+        stock_bajo = Producto.objects.create(
+            nombre='Producto con poco stock API',
+            linea=self.linea,
+            fotografia='productos/poco-stock-api.jpg',
+            precio=5000,
+            porciones=4,
+            stock=1,
+            disponible=True,
+        )
+        casos_invalidos = (
+            {'cantidad': 0},
+            {'cantidad': 4},
+            {
+                'fecha_retiro': (
+                    timezone.localdate() - timedelta(days=1)
+                ).isoformat(),
+            },
+            {'producto': agotado.pk},
+            {'producto': oculto.pk},
+            {'producto': stock_bajo.pk, 'cantidad': 2},
+        )
+
+        for cambios in casos_invalidos:
+            with self.subTest(cambios=cambios):
+                response = self.client.post(
+                    '/api/encargos/',
+                    self.datos_encargo(**cambios),
+                    format='json',
+                )
+                self.assertEqual(response.status_code, 400)
+                self.assertEqual(Encargo.objects.count(), 0)
+                self.producto.refresh_from_db()
+                self.assertEqual(self.producto.stock, 4)
+
+    def test_encargos_rechaza_metodos_no_habilitados(self):
+        self.autenticar(self.usuario)
+        detalle_url = '/api/encargos/1/'
+
+        for metodo, url in (
+            ('put', detalle_url),
+            ('patch', detalle_url),
+            ('delete', detalle_url),
+        ):
+            with self.subTest(metodo=metodo):
+                response = getattr(self.client, metodo)(
+                    url,
+                    data={},
+                    format='json',
+                )
+                self.assertEqual(response.status_code, 405)

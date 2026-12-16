@@ -1,6 +1,7 @@
+from django.utils import timezone
 from rest_framework import serializers
 
-from .models import Linea, Producto
+from .models import Encargo, Linea, Producto
 
 
 class LineaSerializer(serializers.ModelSerializer):
@@ -43,3 +44,51 @@ class ProductoSerializer(serializers.ModelSerializer):
 
     def get_agotado(self, obj):
         return obj.stock == 0
+
+
+class EncargoSerializer(serializers.ModelSerializer):
+    producto_nombre = serializers.CharField(
+        source='producto.nombre',
+        read_only=True,
+    )
+    cantidad = serializers.IntegerField(min_value=1, max_value=3)
+    total = serializers.IntegerField(read_only=True)
+
+    class Meta:
+        model = Encargo
+        fields = (
+            'codigo',
+            'producto',
+            'producto_nombre',
+            'fecha_retiro',
+            'cantidad',
+            'total',
+            'fecha_hora',
+        )
+        read_only_fields = ('codigo', 'producto_nombre', 'total', 'fecha_hora')
+
+    def validate_fecha_retiro(self, value):
+        if value < timezone.localdate():
+            raise serializers.ValidationError(
+                'La fecha de retiro no puede ser anterior a hoy.',
+            )
+        return value
+
+    def validate(self, attrs):
+        producto = attrs['producto']
+        cantidad = attrs['cantidad']
+
+        if not producto.disponible:
+            raise serializers.ValidationError({
+                'producto': 'El producto no está disponible.',
+            })
+        if producto.stock <= 0:
+            raise serializers.ValidationError({
+                'producto': 'El producto no tiene stock disponible.',
+            })
+        if cantidad > producto.stock:
+            raise serializers.ValidationError({
+                'cantidad': f'Solo hay {producto.stock} unidades disponibles.',
+            })
+
+        return attrs

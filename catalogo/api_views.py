@@ -1,7 +1,9 @@
-from rest_framework import mixins, permissions, viewsets
+from django.db import transaction
+from django.db.models import F
+from rest_framework import mixins, permissions, serializers, viewsets
 
-from .models import Linea, Producto
-from .serializers import LineaSerializer, ProductoSerializer
+from .models import Encargo, Linea, Producto
+from .serializers import EncargoSerializer, LineaSerializer, ProductoSerializer
 
 
 class LineaViewSet(mixins.ListModelMixin, viewsets.GenericViewSet):
@@ -33,3 +35,38 @@ class ProductoViewSet(
             queryset = queryset.filter(nombre__icontains=buscar)
 
         return queryset
+
+
+class EncargoViewSet(
+    mixins.ListModelMixin,
+    mixins.RetrieveModelMixin,
+    mixins.CreateModelMixin,
+    viewsets.GenericViewSet,
+):
+    serializer_class = EncargoSerializer
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get_queryset(self):
+        return Encargo.objects.filter(usuario=self.request.user)
+
+    @transaction.atomic
+    def perform_create(self, serializer):
+        usuario = self.request.user
+        producto = serializer.validated_data['producto']
+        cantidad = serializer.validated_data['cantidad']
+        stock_actualizado = Producto.objects.filter(
+            pk=producto.pk,
+            disponible=True,
+            stock__gte=cantidad,
+        ).update(stock=F('stock') - cantidad)
+
+        if not stock_actualizado:
+            raise serializers.ValidationError({
+                'cantidad': 'No hay stock suficiente para este encargo.',
+            })
+
+        serializer.save(
+            usuario=usuario,
+            nombre_cliente=usuario.get_full_name() or usuario.username,
+            correo_cliente=usuario.email,
+        )
