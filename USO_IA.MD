@@ -60,3 +60,34 @@ en que parte: requerimiento 7. Usuarios y datos de prueba
 herramienta de IA: copilot
 
 para que: se utilizo IA para recordar los comandos de terminal necesarios para cambiar la contraseña del superusuario, y para aclarar cómo asignar permisos de solo lectura al grupo Cocina sin darles acceso total de administrador.
+
+
+---
+
+## Taller Final: Pastelería con cuentas, API REST y despliegue
+
+### Yamir Rojo
+
+#### 1. Cuentas de usuario y manejo de sesiones en el sitio (Requerimiento 1)
+- **Herramienta de IA:** Antigravity (Gemini) como copiloto de apoyo.
+- **En qué parte:** `catalogo/forms.py` (`RegistroUsuarioForm`), `catalogo/views.py` (`registro`), `catalogo/urls.py`, `pasteleria/settings.py` y plantillas `registro.html`, `login.html` y `base.html`.
+- **Para qué se usó:** Consultar cómo extender `UserCreationForm` de Django para exigir nombre y correo obligatorio sin perder los validadores de contraseña (`AUTH_PASSWORD_VALIDATORS`), y estructurar `LoginView`, `LogoutView` y el menú condicional en la plantilla base según `user.is_authenticated`.
+- **Qué se aceptó y qué se ajustó:** Se aceptó heredar de `UserCreationForm` y usar las vistas de autenticación nativas de Django. Se ajustó la validación `clean_email` usando `email__iexact` y `.lower()` en lugar de una comparación exacta para evitar que dos cuentas registren el mismo correo variando mayúsculas y minúsculas, y se implementó el botón de cerrar sesión mediante un formulario `POST` con `csrf_token` para compatibilidad con Django 6.1.
+
+#### 2. Encargos asociados a la cuenta, Mis encargos y protección de comprobantes (Requerimiento 2)
+- **Herramienta de IA:** Antigravity (Gemini) como copiloto de apoyo.
+- **En qué parte:** `catalogo/models.py` (`Encargo`), `catalogo/migrations/0004_encargo_usuario.py`, `catalogo/admin.py` (`EncargoAdmin`), `catalogo/forms.py` (`EncargoForm`), `catalogo/views.py` (`detalle_producto`, `mis_encargos`, `comprobante_encargo`), `detalle_producto.html`, `mis_encargos.html` y `comprobante_encargo.html`.
+- **Para qué se usó:** Guiar la creación de la migración en tres pasos para agregar la clave foránea `usuario` al modelo `Encargo` conservando los encargos previos de la Sumativa 3, redirigir al inicio de sesión conservando la ruta de retorno (`?next=`) cuando alguien intenta encargar sin sesión, listar los encargos propios ordenados por fecha con su total en pesos chilenos y bloquear el acceso a comprobantes de otras cuentas.
+- **Qué se aceptó y qué se ajustó:** Se aceptó filtrar el `queryset` en `get_object_or_404(Encargo, codigo=codigo, usuario=request.user)` para responder error `404` ante comprobantes ajenos (evitando ataques IDOR). En la migración `0004_encargo_usuario.py` se ajustó la función `RunPython` para que solo cree/asigne la cuenta de prueba `cliente1` si existen encargos previos sin usuario, evitando contaminar la base de datos vacía durante la ejecución de `manage.py test`.
+
+#### 3. API REST pública de lectura con filtros combinables (Requerimiento 3)
+- **Herramienta de IA:** Antigravity (Gemini) como copiloto de apoyo.
+- **En qué parte:** `catalogo/serializers.py` (`LineaSerializer`, `ProductoSerializer`), `catalogo/api_views.py` (`LineaViewSet`, `ProductoViewSet`), `catalogo/api_urls.py` y `pasteleria/urls.py`.
+- **Para qué se usó:** Configurar Django REST Framework, serializar los productos disponibles mostrando el nombre legible de la línea, el campo calculado `agotado` y la URL completa de `fotografia`, y aplicar los parámetros de consulta `?linea=` y `?buscar=` combinados en `get_queryset()`.
+- **Qué se aceptó y qué se ajustó:** En lugar de usar `ModelViewSet` (que expondría creación, edición y borrado), se decidió componer los ViewSets únicamente con `ListModelMixin`, `RetrieveModelMixin` y `GenericViewSet` junto a `IsAuthenticatedOrReadOnly`, rechazando escrituras sin token y evitando habilitar `DELETE`. Además, se validó con `isdecimal()` el parámetro `linea` para devolver una lista vacía en vez de un error 500 si se envía texto no numérico.
+
+#### 4. Inicio de API privada: configuración de tokens JWT y pruebas automatizadas (Inicio Requerimiento 4)
+- **Herramienta de IA:** Antigravity (Gemini) como copiloto de apoyo.
+- **En qué parte:** `pasteleria/settings.py` (`REST_FRAMEWORK`, `SIMPLE_JWT`), `catalogo/api_urls.py` (`/api/token/` y `/api/token/refresh/`), `requirements.txt` y `catalogo/tests.py`.
+- **Para qué se usó:** Configurar `djangorestframework-simplejwt` como clase de autenticación de la API con una duración máxima de 30 minutos para el token de acceso (`ACCESS_TOKEN_LIFETIME`) y apoyar la redacción de pruebas unitarias en `catalogo/tests.py` para verificar cuentas, sesiones, encargos propios, API pública y tokens JWT.
+- **Qué se aceptó y qué se ajustó:** Se configuró `JWTAuthentication` exclusivamente en `REST_FRAMEWORK` manteniendo las sesiones de Django intactas para las vistas HTML y el panel `/admin/`, comprobando mediante pruebas que un intento sin credenciales o inválido en rutas JWT responde código `401`.
