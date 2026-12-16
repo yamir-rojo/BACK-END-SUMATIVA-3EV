@@ -1,9 +1,32 @@
+from django.contrib import messages
+from django.contrib.auth import login
 from django.db import transaction
 from django.db.models import F
 from django.shortcuts import get_object_or_404, redirect, render
 
-from .forms import EncargoForm
+from .forms import EncargoForm, RegistroUsuarioForm
 from .models import Encargo, Linea, Producto
+
+
+def registro(request):
+    if request.user.is_authenticated:
+        return redirect('catalogo:inicio')
+
+    if request.method == 'POST':
+        formulario = RegistroUsuarioForm(request.POST)
+        if formulario.is_valid():
+            usuario = formulario.save()
+            login(request, usuario)
+            messages.success(request, 'Tu cuenta fue creada correctamente.')
+            return redirect('catalogo:inicio')
+    else:
+        formulario = RegistroUsuarioForm()
+
+    return render(
+        request,
+        'catalogo/registro.html',
+        {'formulario': formulario},
+    )
 
 
 def inicio(request):

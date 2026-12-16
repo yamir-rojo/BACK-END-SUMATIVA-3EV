@@ -1,7 +1,52 @@
 from django import forms
+from django.contrib.auth import get_user_model
+from django.contrib.auth.forms import UserCreationForm
 from django.utils import timezone
 
 from .models import Encargo
+
+User = get_user_model()
+
+
+class RegistroUsuarioForm(UserCreationForm):
+    first_name = forms.CharField(
+        max_length=150,
+        required=True,
+        label='Nombre',
+    )
+    email = forms.EmailField(
+        required=True,
+        label='Correo electrónico',
+    )
+
+    class Meta(UserCreationForm.Meta):
+        model = User
+        fields = ('username', 'first_name', 'email')
+        labels = {
+            'username': 'Nombre de usuario',
+        }
+
+    def clean_first_name(self):
+        nombre = self.cleaned_data['first_name'].strip()
+        if not nombre:
+            raise forms.ValidationError('Este campo es obligatorio.')
+        return nombre
+
+    def clean_email(self):
+        correo = self.cleaned_data['email'].strip().lower()
+        if User.objects.filter(email__iexact=correo).exists():
+            raise forms.ValidationError(
+                'Ya existe una cuenta registrada con este correo electrónico.',
+            )
+        return correo
+
+    def save(self, commit=True):
+        usuario = super().save(commit=False)
+        usuario.first_name = self.cleaned_data['first_name']
+        usuario.email = self.cleaned_data['email']
+        if commit:
+            usuario.save()
+        return usuario
 
 
 class EncargoForm(forms.ModelForm):

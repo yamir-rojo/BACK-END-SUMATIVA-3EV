@@ -380,3 +380,70 @@ class CatalogoPublicoTests(TestCase):
         self.assertFalse(Encargo.objects.exists())
         self.producto.refresh_from_db()
         self.assertEqual(self.producto.stock, 2)
+
+
+class CuentasUsuarioTests(TestCase):
+    def test_registro_crea_cuenta_con_nombre_correo_y_valida_contrasena(self):
+        response = self.client.post(
+            reverse('catalogo:registro'),
+            {
+                'username': 'cliente_nuevo',
+                'first_name': 'Camila Soto',
+                'email': 'Camila@Example.com',
+                'password1': 'Pasteleria.2026!',
+                'password2': 'Pasteleria.2026!',
+            },
+            follow=True,
+        )
+
+        self.assertEqual(response.status_code, 200)
+        usuario = get_user_model().objects.get(username='cliente_nuevo')
+        self.assertEqual(usuario.first_name, 'Camila Soto')
+        self.assertEqual(usuario.email, 'camila@example.com')
+        self.assertTrue(usuario.check_password('Pasteleria.2026!'))
+        self.assertTrue(response.wsgi_request.user.is_authenticated)
+
+    def test_registro_rechaza_correo_repetido_o_vacio_y_contrasena_debil(self):
+        get_user_model().objects.create_user(
+            username='existente',
+            first_name='Pedro',
+            email='repetido@example.com',
+            password='Pasteleria.2026!',
+        )
+
+        resp_duplicado = self.client.post(
+            reverse('catalogo:registro'),
+            {
+                'username': 'otro_usuario',
+                'first_name': 'Otro',
+                'email': 'REPETIDO@example.com',
+                'password1': 'Pasteleria.2026!',
+                'password2': 'Pasteleria.2026!',
+            },
+        )
+        self.assertEqual(resp_duplicado.status_code, 200)
+        self.assertTrue(resp_duplicado.context['formulario'].has_error('email'))
+
+        resp_sin_correo = self.client.post(
+            reverse('catalogo:registro'),
+            {
+                'username': 'sin_correo',
+                'first_name': 'Otro',
+                'email': '',
+                'password1': 'Pasteleria.2026!',
+                'password2': 'Pasteleria.2026!',
+            },
+        )
+        self.assertTrue(resp_sin_correo.context['formulario'].has_error('email'))
+
+        resp_clave_debil = self.client.post(
+            reverse('catalogo:registro'),
+            {
+                'username': 'clave_numerica',
+                'first_name': 'Otro',
+                'email': 'unico@example.com',
+                'password1': '12345678',
+                'password2': '12345678',
+            },
+        )
+        self.assertTrue(resp_clave_debil.context['formulario'].has_error('password2'))

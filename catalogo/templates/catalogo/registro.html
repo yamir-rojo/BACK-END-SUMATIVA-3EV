@@ -1,0 +1,14 @@
+{% extends "catalogo/base.html" %}
+
+{% block title %}Crear cuenta | Pastelería{% endblock %}
+
+{% block content %}
+    <section class="order-form" aria-labelledby="register-heading">
+        <h1 id="register-heading">Crear cuenta</h1>
+        <form method="post">
+            {% csrf_token %}
+            {{ formulario.as_p }}
+            <button type="submit">Registrarse</button>
+        </form>
+    </section>
+{% endblock %}
