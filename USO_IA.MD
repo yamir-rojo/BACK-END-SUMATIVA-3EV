@@ -91,3 +91,23 @@ para que: se utilizo IA para recordar los comandos de terminal necesarios para c
 - **En qué parte:** `pasteleria/settings.py` (`REST_FRAMEWORK`, `SIMPLE_JWT`), `catalogo/api_urls.py` (`/api/token/` y `/api/token/refresh/`), `requirements.txt` y `catalogo/tests.py`.
 - **Para qué se usó:** Configurar `djangorestframework-simplejwt` como clase de autenticación de la API con una duración máxima de 30 minutos para el token de acceso (`ACCESS_TOKEN_LIFETIME`) y apoyar la redacción de pruebas unitarias en `catalogo/tests.py` para verificar cuentas, sesiones, encargos propios, API pública y tokens JWT.
 - **Qué se aceptó y qué se ajustó:** Se configuró `JWTAuthentication` exclusivamente en `REST_FRAMEWORK` manteniendo las sesiones de Django intactas para las vistas HTML y el panel `/admin/`, comprobando mediante pruebas que un intento sin credenciales o inválido en rutas JWT responde código `401`.
+
+### Pablo Rojas
+
+#### 5. API privada y permisos para actualizar productos (Requerimiento 4)
+- **Herramienta de IA:** Copilot como apoyo durante la implementación.
+- **En qué parte:** `catalogo/serializers.py` (`EncargoSerializer`), `catalogo/api_views.py` (`EncargoViewSet`, `EsStaffOSoloLectura` y `ProductoViewSet`), `catalogo/api_urls.py` y `catalogo/tests.py`.
+- **Para qué se usó:** Apoyar la implementación de encargos protegidos con JWT, sus validaciones y el descuento de stock, además de restringir la actualización de productos al personal staff.
+- **Qué se aceptó y qué se ajustó:** Se tomaron sugerencias de Copilot como punto de partida y se adaptaron a las clases y rutas existentes. Pablo definió los comportamientos esperados según el enunciado, revisó las propuestas y solicitó ajustes; los resultados se contrastaron con pruebas automatizadas.
+
+#### 6. Configuración de seguridad y datos de prueba (Requerimientos 6 y 7)
+- **Herramienta de IA:** Copilot como apoyo.
+- **En qué parte:** `pasteleria/settings.py`, `.gitignore` y la base de datos `db.sqlite3`.
+- **Para qué se usó:** Recibir orientación para configurar los ajustes de Django mediante variables de entorno y preparar las cuentas y encargos de prueba requeridos.
+- **Qué se aceptó y qué se ajustó:** Se adaptaron las variables de clave, depuración, hosts y orígenes CSRF al proyecto. También se revisaron los roles y los encargos de las cuentas de prueba en la base de datos local.
+
+#### 7. Despliegue HTTPS y documentación de la API (Requerimientos 5 y 7)
+- **Herramienta de IA:** Copilot como apoyo.
+- **En qué parte:** Configuración del sitio en PythonAnywhere y `README.md`.
+- **Para qué se usó:** Consultar los pasos de despliegue, HTTPS y configuración de archivos estáticos y multimedia, y estructurar la documentación de la URL pública y las rutas de la API con ejemplos `curl`.
+- **Qué se aceptó y qué se ajustó:** Copilot ayudó con una guía y una estructura inicial; Pablo adaptó la documentación al dominio del proyecto, realizó el despliegue y comprobó el sitio publicado.
