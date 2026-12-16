@@ -6,7 +6,7 @@ JWT.
 
 ## Sitio publicado
 
-[https://pablorojas1327.pythonanywhere.com/](https://pablorojas1327.pythonanywhere.com/)
+https://pablorojas1327.pythonanywhere.com/
 
 ## Integrantes
 
