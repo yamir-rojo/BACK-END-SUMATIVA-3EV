@@ -755,3 +755,45 @@ class ApiPublicaCatalogoTests(TestCase):
         resp_invalida = self.client.get('/api/productos/', {'linea': 'abc'})
         self.assertEqual(resp_invalida.status_code, 200)
         self.assertEqual(resp_invalida.json(), [])
+
+
+class ApiJwtTokensTests(TestCase):
+    def setUp(self):
+        self.usuario = get_user_model().objects.create_user(
+            username='cliente_jwt',
+            first_name='Cliente JWT',
+            email='jwt@example.com',
+            password='Pasteleria.2026!',
+        )
+
+    def test_obtencion_y_renovacion_de_tokens_jwt_con_duracion_de_30_minutos(self):
+        from rest_framework_simplejwt.tokens import AccessToken
+
+        resp_invalido = self.client.post(
+            '/api/token/',
+            data={'username': 'cliente_jwt', 'password': 'incorrecta'},
+            content_type='application/json',
+        )
+        self.assertEqual(resp_invalido.status_code, 401)
+
+        resp_token = self.client.post(
+            '/api/token/',
+            data={'username': 'cliente_jwt', 'password': 'Pasteleria.2026!'},
+            content_type='application/json',
+        )
+        self.assertEqual(resp_token.status_code, 200)
+        datos = resp_token.json()
+        self.assertIn('access', datos)
+        self.assertIn('refresh', datos)
+
+        token_acceso = AccessToken(datos['access'])
+        duracion_segundos = token_acceso['exp'] - token_acceso['iat']
+        self.assertEqual(duracion_segundos, 30 * 60)
+
+        resp_refresh = self.client.post(
+            '/api/token/refresh/',
+            data={'refresh': datos['refresh']},
+            content_type='application/json',
+        )
+        self.assertEqual(resp_refresh.status_code, 200)
+        self.assertIn('access', resp_refresh.json())
