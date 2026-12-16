@@ -63,10 +63,8 @@ class EncargoForm(forms.ModelForm):
 
     class Meta:
         model = Encargo
-        fields = ('nombre_cliente', 'correo_cliente', 'fecha_retiro', 'cantidad')
+        fields = ('fecha_retiro', 'cantidad')
         labels = {
-            'nombre_cliente': 'Nombre',
-            'correo_cliente': 'Correo electrónico',
             'fecha_retiro': 'Fecha de retiro',
         }
         widgets = {

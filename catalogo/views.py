@@ -1,5 +1,6 @@
 from django.contrib import messages
 from django.contrib.auth import login
+from django.contrib.auth.views import redirect_to_login
 from django.db import transaction
 from django.db.models import F
 from django.shortcuts import get_object_or_404, redirect, render
@@ -64,6 +65,9 @@ def detalle_producto(request, pk):
         disponible=True,
     )
     if request.method == 'POST':
+        if not request.user.is_authenticated:
+            return redirect_to_login(request.get_full_path())
+
         formulario = EncargoForm(request.POST, producto=producto)
         if formulario.is_valid():
             cantidad = formulario.cleaned_data['cantidad']
@@ -76,6 +80,11 @@ def detalle_producto(request, pk):
                 if stock_descontado:
                     encargo = formulario.save(commit=False)
                     encargo.producto = producto
+                    encargo.usuario = request.user
+                    encargo.nombre_cliente = (
+                        request.user.get_full_name() or request.user.username
+                    )
+                    encargo.correo_cliente = request.user.email
                     encargo.save()
 
             if stock_descontado:
@@ -108,9 +117,8 @@ def comprobante_encargo(request, codigo):
         Encargo.objects.select_related('producto'),
         codigo=codigo,
     )
-    total = encargo.producto.precio * encargo.cantidad
     return render(
         request,
         'catalogo/comprobante_encargo.html',
-        {'encargo': encargo, 'total': total},
+        {'encargo': encargo, 'total': encargo.total},
     )

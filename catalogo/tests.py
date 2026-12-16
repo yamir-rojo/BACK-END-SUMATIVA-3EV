@@ -14,6 +14,12 @@ from .models import Encargo, Linea, Producto
 
 class CatalogoModelsTests(TestCase):
     def setUp(self):
+        self.usuario = get_user_model().objects.create_user(
+            username='ana',
+            first_name='Ana Pérez',
+            email='ana@example.com',
+            password='Pasteleria.2026!',
+        )
         self.linea = Linea.objects.create(nombre='Tortas')
         self.producto = Producto.objects.create(
             nombre='Torta de chocolate',
@@ -34,6 +40,7 @@ class CatalogoModelsTests(TestCase):
 
     def test_encargo_genera_codigo_y_se_elimina_con_producto(self):
         encargo = Encargo.objects.create(
+            usuario=self.usuario,
             producto=self.producto,
             nombre_cliente='Ana Pérez',
             correo_cliente='ana@example.com',
@@ -49,6 +56,7 @@ class CatalogoModelsTests(TestCase):
 
     def test_productos_y_encargos_se_eliminan_con_linea(self):
         encargo = Encargo.objects.create(
+            usuario=self.usuario,
             producto=self.producto,
             nombre_cliente='Ana Pérez',
             correo_cliente='ana@example.com',
@@ -81,8 +89,10 @@ class CatalogoAdminTests(TestCase):
     def test_encargos_se_filtran_por_producto_y_fecha_de_retiro(self):
         admin_encargo = EncargoAdmin(Encargo, admin.site)
 
+        self.assertIn('usuario', admin_encargo.list_display)
         self.assertEqual(admin_encargo.list_filter[0][0], 'producto')
         self.assertIn('fecha_retiro', admin_encargo.list_filter)
+        self.assertIn('usuario__username', admin_encargo.search_fields)
         self.assertIn('nombre_cliente', admin_encargo.search_fields)
         self.assertIn('correo_cliente', admin_encargo.search_fields)
 
@@ -146,6 +156,12 @@ class CatalogoAdminTests(TestCase):
 
 class CatalogoPublicoTests(TestCase):
     def setUp(self):
+        self.usuario = get_user_model().objects.create_user(
+            username='ana_cliente',
+            first_name='Ana Pérez',
+            email='ana@example.com',
+            password='Pasteleria.2026!',
+        )
         self.linea = Linea.objects.create(nombre='Tortas')
         self.otra_linea = Linea.objects.create(nombre='Galletas')
         self.producto = Producto.objects.create(
@@ -235,6 +251,7 @@ class CatalogoPublicoTests(TestCase):
         self.assertContains(response, 'Disponible para la venta')
 
     def test_producto_sin_stock_se_muestra_agotado_y_no_acepta_encargos(self):
+        self.client.force_login(self.usuario)
         url = reverse('catalogo:detalle_producto', args=[self.producto_agotado.pk])
         response = self.client.get(url)
 
@@ -245,8 +262,6 @@ class CatalogoPublicoTests(TestCase):
         response = self.client.post(
             url,
             {
-                'nombre_cliente': 'Ana Pérez',
-                'correo_cliente': 'ana@example.com',
                 'fecha_retiro': timezone.localdate().isoformat(),
                 'cantidad': 1,
             },
@@ -266,12 +281,40 @@ class CatalogoPublicoTests(TestCase):
                     self.assertEqual(response.status_code, 404)
                     self.assertContains(response, 'Administración', status_code=404)
 
-    def test_visitante_puede_encargar_producto_sin_iniciar_sesion(self):
+    def test_visitante_sin_sesion_es_llevado_a_login_y_vuelve_al_producto(self):
+        url_detalle = reverse('catalogo:detalle_producto', args=[self.producto.pk])
+        resp_get = self.client.get(url_detalle)
+        self.assertEqual(resp_get.status_code, 200)
+        self.assertContains(resp_get, f"{reverse('catalogo:login')}?next={url_detalle}")
+
+        resp_post = self.client.post(
+            url_detalle,
+            {
+                'fecha_retiro': timezone.localdate().isoformat(),
+                'cantidad': 1,
+            },
+        )
+        self.assertRedirects(
+            resp_post,
+            f"{reverse('catalogo:login')}?next={url_detalle}",
+        )
+        self.assertFalse(Encargo.objects.exists())
+
+        resp_login = self.client.post(
+            reverse('catalogo:login'),
+            {
+                'username': 'ana_cliente',
+                'password': 'Pasteleria.2026!',
+                'next': url_detalle,
+            },
+        )
+        self.assertRedirects(resp_login, url_detalle)
+
+    def test_usuario_con_sesion_encarga_y_asocia_datos_de_la_cuenta(self):
+        self.client.force_login(self.usuario)
         response = self.client.post(
             reverse('catalogo:detalle_producto', args=[self.producto.pk]),
             {
-                'nombre_cliente': 'Ana Pérez',
-                'correo_cliente': 'ana@example.com',
                 'fecha_retiro': timezone.localdate().isoformat(),
                 'cantidad': 2,
             },
@@ -280,7 +323,7 @@ class CatalogoPublicoTests(TestCase):
 
         encargo = Encargo.objects.get()
         self.assertEqual(response.status_code, 200)
-        self.assertFalse(response.wsgi_request.user.is_authenticated)
+        self.assertEqual(encargo.usuario, self.usuario)
         self.assertEqual(encargo.producto, self.producto)
         self.assertEqual(encargo.nombre_cliente, 'Ana Pérez')
         self.assertEqual(encargo.correo_cliente, 'ana@example.com')
@@ -305,11 +348,10 @@ class CatalogoPublicoTests(TestCase):
         self.assertEqual(response.context['total'], 37980)
 
     def test_recargar_comprobante_no_duplica_encargo_ni_descuenta_stock(self):
+        self.client.force_login(self.usuario)
         response = self.client.post(
             reverse('catalogo:detalle_producto', args=[self.producto.pk]),
             {
-                'nombre_cliente': 'Ana Pérez',
-                'correo_cliente': 'ana@example.com',
                 'fecha_retiro': timezone.localdate().isoformat(),
                 'cantidad': 2,
             },
@@ -328,10 +370,10 @@ class CatalogoPublicoTests(TestCase):
             self.assertEqual(self.producto.stock, 2)
 
     def test_encargo_rechaza_datos_fuera_de_limites_o_invalidos(self):
+        self.client.force_login(self.usuario)
         casos_invalidos = (
             ({'cantidad': 0}, 'cantidad'),
             ({'cantidad': 4}, 'cantidad'),
-            ({'correo_cliente': 'correo-invalido'}, 'correo_cliente'),
             (
                 {
                     'fecha_retiro': (
@@ -346,8 +388,6 @@ class CatalogoPublicoTests(TestCase):
         for datos_invalidos, campo in casos_invalidos:
             with self.subTest(campo=campo, datos=datos_invalidos):
                 datos = {
-                    'nombre_cliente': 'Ana Pérez',
-                    'correo_cliente': 'ana@example.com',
                     'fecha_retiro': timezone.localdate().isoformat(),
                     'cantidad': 2,
                 }
@@ -360,12 +400,11 @@ class CatalogoPublicoTests(TestCase):
                 self.assertFalse(Encargo.objects.exists())
 
     def test_encargo_rechaza_cantidad_superior_al_stock_e_indica_disponibilidad(self):
+        self.client.force_login(self.usuario)
         Producto.objects.filter(pk=self.producto.pk).update(stock=2)
         response = self.client.post(
             reverse('catalogo:detalle_producto', args=[self.producto.pk]),
             {
-                'nombre_cliente': 'Ana Pérez',
-                'correo_cliente': 'ana@example.com',
                 'fecha_retiro': timezone.localdate().isoformat(),
                 'cantidad': 3,
             },

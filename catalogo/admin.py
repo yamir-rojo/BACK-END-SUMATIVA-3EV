@@ -41,6 +41,7 @@ class ProductoAdmin(admin.ModelAdmin):
 class EncargoAdmin(admin.ModelAdmin):
     list_display = (
         'codigo',
+        'usuario',
         'producto',
         'nombre_cliente',
         'correo_cliente',
@@ -52,5 +53,5 @@ class EncargoAdmin(admin.ModelAdmin):
         ('producto', RelatedFieldListFilterWithOptions),
         'fecha_retiro',
     )
-    search_fields = ('nombre_cliente', 'correo_cliente')
+    search_fields = ('usuario__username', 'nombre_cliente', 'correo_cliente')
     readonly_fields = ('codigo', 'fecha_hora')

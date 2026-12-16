@@ -30,12 +30,17 @@
     {% if producto.stock > 0 %}
         <section class="order-form" aria-labelledby="order-heading">
             <h2 id="order-heading">Haz tu encargo</h2>
-            <p>No necesitas iniciar sesión.</p>
-            <form method="post">
-                {% csrf_token %}
-                {{ formulario.as_p }}
-                <button type="submit">Confirmar encargo</button>
-            </form>
+            {% if user.is_authenticated %}
+                <p>Encargando como <strong>{{ user.get_full_name|default:user.username }}</strong> ({{ user.email }}).</p>
+                <form method="post">
+                    {% csrf_token %}
+                    {{ formulario.as_p }}
+                    <button type="submit">Confirmar encargo</button>
+                </form>
+            {% else %}
+                <p>Para realizar un encargo debes iniciar sesión con tu cuenta.</p>
+                <p><a class="back-link" href="{% url 'catalogo:login' %}?next={{ request.path }}">Iniciar sesión para encargar</a></p>
+            {% endif %}
         </section>
     {% endif %}
 {% endblock %}

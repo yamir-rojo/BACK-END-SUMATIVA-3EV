@@ -1,5 +1,6 @@
 import uuid
 
+from django.conf import settings
 from django.core.validators import MinValueValidator
 from django.db import models
 
@@ -42,6 +43,11 @@ class Producto(models.Model):
 
 
 class Encargo(models.Model):
+    usuario = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name='encargos',
+    )
     producto = models.ForeignKey(
         Producto,
         on_delete=models.CASCADE,
@@ -60,6 +66,10 @@ class Encargo(models.Model):
         verbose_name = 'encargo'
         verbose_name_plural = 'encargos'
         ordering = ['-fecha_hora']
+
+    @property
+    def total(self):
+        return self.producto.precio * self.cantidad
 
     def __str__(self):
         return f'{self.codigo} - {self.producto.nombre}'
